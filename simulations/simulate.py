@@ -25,6 +25,21 @@ import imageio.v3
 import numpy as np
 import torch
 import yaml
+import sys
+import site
+
+# Force conda site-packages to the front before Isaac Sim modifies sys.path.
+for p in reversed(site.getsitepackages()):
+    if p in sys.path:
+        sys.path.remove(p)
+    sys.path.insert(0, p)
+
+# Preload torch and torchvision from conda environment.
+import torch
+import torchvision
+
+print("[DEBUG] torch:", torch.__version__, torch.__file__)
+print("[DEBUG] torchvision:", torchvision.__version__, torchvision.__file__)
 from isaaclab.app import AppLauncher
 from scipy.spatial.transform import Rotation as R
 from shapely.geometry import Polygon
@@ -139,7 +154,12 @@ def get_env_cfg(sim_cfg, task, robot, object_metadata, scene_dir):
             logging.info("Using table %s." % table["name"])
 
     # Determine the robot pose
-    robot_pose = random.choice([a for a in table["anchors"] if a["side"] == "long"])
+    robot_anchors = [a for a in table["anchors"] if a["side"] == "long"]
+    robot_anchor_index = sim_cfg["scene"].get("robot_anchor_index", None)
+    if robot_anchor_index is None:
+        robot_pose = random.choice(robot_anchors)
+    else:
+        robot_pose = robot_anchors[robot_anchor_index % len(robot_anchors)]
     # Set up the robot arm
     env_cfg = configs.env_cfg.set_robot(robot, env_cfg, robot_pose)
     # Set up cameras in the scene
@@ -291,11 +311,9 @@ def _get_object_states(
     if not object_categories:
         object_categories = list(set([v["category"] for v in object_metadata.values()]))
 
-    object_candidates = [
-        copy.deepcopy(v)
-        for v in object_metadata.values()
-        if v["category"] in object_categories
-    ]
+    object_candidates = _get_asset_candidates(
+        object_metadata, object_categories, object_cfg.get("files", [])
+    )
     object_range_bbox = _get_object_range_bbox(table_bbox)
     for oi in range(object_cfg["n_objects"]):
         _object = random.choice(object_candidates).copy()
@@ -331,11 +349,9 @@ def _get_object_states(
             set([v["category"] for v in object_metadata.values()])
         )
 
-    container_candidates = [
-        copy.deepcopy(v)
-        for v in object_metadata.values()
-        if v["category"] in container_categories
-    ]
+    container_candidates = _get_asset_candidates(
+        object_metadata, container_categories, container_cfg.get("files", [])
+    )
     for _ in range(container_cfg["n_containers"]):
         _state = None
         while _state is None and container_candidates:
@@ -362,6 +378,16 @@ def _get_object_states(
             )
 
     return object_states
+
+
+def _get_asset_candidates(object_metadata, categories, files=None):
+    files = set(files or [])
+    return [
+        copy.deepcopy(v)
+        for v in object_metadata.values()
+        if v["category"] in categories
+        and (not files or os.path.basename(v["file_path"]) in files)
+    ]
 
 
 def _get_object_range_bbox(table_bbox, robot_position=None, robot_reach_dist=None):
@@ -750,6 +776,10 @@ def get_camera_views(sensors, views=["rgb"]):
     cam_views = {}
     for name, sensor in sensors.items():
         if type(sensor).__name__ == "Camera":
+            try:
+                sensor.update(0.0, force_recompute=True)
+            except TypeError:
+                sensor.update(0.0)
             cam_views[name] = convert_dict_to_backend(
                 {k: v for k, v in sensor.data.output.items()}, backend="numpy"
             )

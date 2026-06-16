@@ -1,4 +1,5 @@
 scene:
+  robot_anchor_index: 0 # Fix robot pose by selecting a long-side table anchor. Set to null for random.
   cameras: # Configure camera position and pose
     - name: "opst_cam"
       position: [1, 0, 0.6]
@@ -28,32 +29,36 @@ scene:
       distance_from_robot: 0.3
       velocity: 0.2
     categories: # configure available categories of objects. All objects are randomly selected from available items whose category is in this list. Must exist in the objects directory.
-      - apple
-      - avocado
-      - beer
-      - bottle
-      - can
-      - cup
-      - egg
-      - kiwi
+      # - apple
+      # - avocado
+      # - beer
+      # - bottle
+      # - can
+      # - cup
+      # - egg
+      # - kiwi
       - lemon
-      - lime
-      - onion
-      - orange
-      - peach
-      - potato
-      - tangerine
-      - tomato
+      # - lime
+      # - onion
+      # - orange
+      # - peach
+      # - potato
+      # - tangerine
+      # - tomato
       # - unseen
+    files: # Optional: restrict objects to specific USD files. If not specified, objects will be randomly selected from all available items in the categories specified above.
+      - lemon01.usd 
   containers: # Configure containers
     n_containers: 1 # number of containers
     mass: 0.1 # mass of container
     categories: # configure available categories of containers. Must exist in the objects directory.
       - bowl
-      - box
-      - plate
-      - placemat
-      - tray
+      # - box
+      # - plate
+      # - placemat
+      # - tray
+    files: # Optional: restrict containers to specific USD files.
+      - bowl00.usd # pure red bowl
 
 camera:
   width: 480
@@ -67,7 +72,7 @@ camera:
     far: 10000
   data_types:
     - rgb
-    - semantic_segmentation
+    # - semantic_segmentation
     # - depth
 
 lighting:  # lighting configuration, config for each scene is selected randomly in the respective range.

@@ -25,7 +25,12 @@ import lerobot.datasets.utils
 import numpy as np
 import pandas as pd
 import pyarrow
-import torchcodec.decoders
+# import torchcodec.decoders
+#windows
+# try:
+#     import torchcodec.decoders
+# except Exception as e:
+#     print(f"[WARN] torchcodec import failed, continue without torchcodec: {e}")
 from lerobot.datasets import compute_stats
 from PIL import Image
 from tqdm import tqdm
@@ -143,6 +148,20 @@ def _convert_episode_stats(frames, stats_path):
     )
 
 
+# def _convert_episode_videos(frames, fps, episode_path):
+#     keys = frames[0].keys()
+#     n_frames = len(frames)
+
+#     for k in keys:
+#         if not k.startswith("observation.image"):
+#             continue
+
+#         video_path = episode_path.replace(".h5", ".%s.mp4" % k.split(".")[-1])
+#         if os.path.exists(video_path):
+#             continue
+
+#         while not is_video_valid(video_path, n_frames):
+#             dump_video([frame[k] for frame in frames], video_path, fps)
 def _convert_episode_videos(frames, fps, episode_path):
     keys = frames[0].keys()
     n_frames = len(frames)
@@ -152,11 +171,18 @@ def _convert_episode_videos(frames, fps, episode_path):
             continue
 
         video_path = episode_path.replace(".h5", ".%s.mp4" % k.split(".")[-1])
-        if os.path.exists(video_path):
+
+        if is_video_valid(video_path, n_frames):
             continue
 
-        while not is_video_valid(video_path, n_frames):
+        # mostly try 3 times to create a valid video, as encoding can be unstable sometimes
+        for attempt in range(3):
             dump_video([frame[k] for frame in frames], video_path, fps)
+
+            if is_video_valid(video_path, n_frames):
+                break
+        else:
+            raise RuntimeError(f"Failed to create valid video: {video_path}")
 
 
 def get_episode_frames(episode_path, episode_metadata, rot_fmt="quat"):
@@ -230,17 +256,37 @@ def dump_video(frames, output_path, fps):
             output.mux(packet)
 
 
+# def is_video_valid(video_path, video_length):
+#     try:
+#         video_decoder = torchcodec.decoders.VideoDecoder(
+#             video_path,
+#             seek_mode="approximate",
+#         )
+#         video_decoder.get_frames_in_range(0, video_length)
+#     except Exception as ex:
+#         return False
+
+#     return True
 def is_video_valid(video_path, video_length):
-    try:
-        video_decoder = torchcodec.decoders.VideoDecoder(
-            video_path,
-            seek_mode="approximate",
-        )
-        video_decoder.get_frames_in_range(0, video_length)
-    except Exception as ex:
+    if not os.path.exists(video_path):
         return False
 
-    return True
+    try:
+        import cv2
+
+        cap = cv2.VideoCapture(video_path)
+        if not cap.isOpened():
+            cap.release()
+            return False
+
+        frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        cap.release()
+
+        # allow 1 frame of discrepancy due to potential encoding issues
+        return frame_count >= video_length - 1
+
+    except Exception:
+        return False
 
 
 def get_features(metadata, rot_fmt="quat"):

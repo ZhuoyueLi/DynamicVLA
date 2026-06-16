@@ -79,7 +79,9 @@ def get_camera_cfg(cam_cfg: dict, cam_extra_cfg: dict = {}) -> SceneCfg:
 
     camera_cfg = CameraCfg(
         prim_path="{ENV_REGEX_NS}" + cam_cfg["prim_path"],
-        update_period=1 / cam_cfg["fps"],
+        # Capture every render step. Using update_period == sim.dt can make
+        # individual camera sensors reuse stale frames on scheduler boundaries.
+        update_period=cam_cfg.get("update_period", 0.0),
         height=cam_cfg["height"],
         width=cam_cfg["width"],
         data_types=cam_cfg["data_types"],

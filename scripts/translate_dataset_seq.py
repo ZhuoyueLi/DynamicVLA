@@ -248,7 +248,6 @@ def main(args):
             args.scene_dir,
             args.object_dir,
             args.physics_time_step,
-            args.timeout,
             args.tolerance,
             args.device,
             args.disable_fabric,

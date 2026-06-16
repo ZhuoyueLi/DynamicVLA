@@ -206,7 +206,12 @@ def _set_up_scene_cameras(scene_cfg, cfg):
             configs.scene_cfg.get_camera_cfg(
                 {
                     "prim_path": prim_path,
-                    "fps": 1 / v["update_period"],
+                    "fps": (
+                        round(1 / v["update_period"])
+                        if v.get("update_period", 0.0) > 0
+                        else 25
+                    ),
+                    "update_period": v.get("update_period", 0.0),
                     "width": v["width"],
                     "height": v["height"],
                     "data_types": v["data_types"],
